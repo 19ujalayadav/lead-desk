@@ -23,6 +23,13 @@ npm run server    # API on http://localhost:4000
 npm run web       # web app on http://localhost:5173
 ```
 
+To serve the built app from one process:
+
+```bash
+npm run build
+npm start         # http://localhost:4000
+```
+
 Run the tests:
 
 ```bash
