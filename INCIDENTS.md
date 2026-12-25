@@ -155,3 +155,21 @@ No idempotency on `submission_id`, no unique index, email sent before the insert
 **Test**
 
 The test fires two concurrent `POST /api/leads` calls with the same `submission_id` and asserts one lead, one thank-you email, and the same id in both responses.
+
+## 7. Dashboard "Leads today" ignored team access
+
+**How I found it**
+
+After the leads list was scoped by team, the dashboard still called `GET /api/stats` with no user check. Signed in as Ravi Menon (sales manager), the leads list showed only sales rows, but the dashboard counter still showed every team's leads for the day.
+
+**Cause**
+
+`/api/stats` counted all rows in `leads`. It did not use `leadScope()`, so managers and members saw a company-wide total.
+
+**Fix**
+
+`GET /api/stats` now requires a signed-in user and counts only the leads that user can see. The dashboard also shows unassigned/assigned totals, a 7-day IST chart, team mix, and recent leads from the same scoped list.
+
+**Test**
+
+The test signs in as admin, sales manager, accounts manager, and a sales member, and asserts each `leadsToday` / `unassigned` value matches that user's visible leads.

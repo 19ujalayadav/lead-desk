@@ -65,11 +65,12 @@ test('leads today count is shared across API instances and does not reset to zer
       body: { name: 'B', email: 'b@mail.example', message: 'Hi' },
     });
 
-    const first = await t.request('/api/stats');
+    addUser(t.db, { id: 1, role: 'admin', team: 'sales' });
+    const first = await t.request('/api/stats', { userId: 1 });
     assert.equal(first.body.leadsToday, 2);
 
     other = await startSecondInstance(t.db);
-    const second = await other.request('/api/stats');
+    const second = await other.request('/api/stats', { userId: 1 });
     assert.equal(second.body.leadsToday, 2);
   } finally {
     if (other) await other.close();
@@ -101,6 +102,53 @@ test('leads list uses a constant number of queries as the table grows', async ()
     assert.ok(res.body.every((row) => 'notes_count' in row && 'owner_name' in row));
     // Auth lookup + one list query. N+1 would be dozens of prepares.
     assert.ok(prepares <= 4, `expected a handful of queries, got ${prepares}`);
+  } finally {
+    await t.close();
+  }
+});
+
+test('dashboard leads-today count follows the signed-in user team scope', async () => {
+  const t = await startTestServer({ clock: () => new Date('2026-12-25T11:00:00+05:30') });
+  try {
+    addUser(t.db, { id: 1, role: 'admin', team: 'sales' });
+    addUser(t.db, { id: 2, role: 'manager', team: 'sales' });
+    addUser(t.db, { id: 3, role: 'manager', team: 'accounts' });
+    addUser(t.db, { id: 4, role: 'member', team: 'sales' });
+
+    const insert = t.db.prepare(
+      'INSERT INTO leads (name, email, message, team, owner_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    );
+    insert.run('Sales A', 'sa@mail.example', 'Hi', 'sales', 2, '2026-12-25T04:00:00.000Z');
+    insert.run('Sales B', 'sb@mail.example', 'Hi', 'sales', 4, '2026-12-25T05:00:00.000Z');
+    insert.run('Sales open', 'so@mail.example', 'Hi', 'sales', null, '2026-12-25T05:30:00.000Z');
+    insert.run('Accounts A', 'aa@mail.example', 'Hi', 'accounts', 3, '2026-12-25T06:00:00.000Z');
+    insert.run('Yesterday', 'old@mail.example', 'Hi', 'sales', 2, '2026-12-24T10:00:00.000Z');
+
+    const anonymous = await t.request('/api/stats');
+    assert.equal(anonymous.status, 401);
+
+    const admin = await t.request('/api/stats', { userId: 1 });
+    assert.equal(admin.status, 200);
+    assert.equal(admin.body.leadsToday, 4);
+    assert.equal(admin.body.unassigned, 1);
+    assert.equal(admin.body.assignedToday, 3);
+    assert.equal(admin.body.total, 5);
+    assert.equal(admin.body.byTeam.sales, 4);
+    assert.equal(admin.body.byTeam.accounts, 1);
+    assert.equal(admin.body.week.length, 7);
+    assert.equal(admin.body.week.at(-1).count, 4);
+
+    const salesManager = await t.request('/api/stats', { userId: 2 });
+    assert.equal(salesManager.body.leadsToday, 3);
+    assert.equal(salesManager.body.unassigned, 1);
+
+    const accountsManager = await t.request('/api/stats', { userId: 3 });
+    assert.equal(accountsManager.body.leadsToday, 1);
+    assert.equal(accountsManager.body.unassigned, 0);
+
+    const salesMember = await t.request('/api/stats', { userId: 4 });
+    assert.equal(salesMember.body.leadsToday, 2);
+    assert.equal(salesMember.body.unassigned, 1);
   } finally {
     await t.close();
   }

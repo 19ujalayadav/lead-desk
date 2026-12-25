@@ -29,7 +29,7 @@ export default function EnquiryForm() {
   }
 
   return (
-    <section>
+    <section className="page-card">
       <h1>Contact us</h1>
       <p className="muted">This is the form embedded on client websites.</p>
       <form className="enquiry" onSubmit={submit}>

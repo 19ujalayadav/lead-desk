@@ -13,7 +13,7 @@ export default function LeadList({ onOpen }) {
   if (!leads) return <p>Loading leads...</p>;
 
   return (
-    <section>
+    <section className="page-card">
       <h1>Leads ({leads.length})</h1>
       <table>
         <thead>
@@ -29,8 +29,10 @@ export default function LeadList({ onOpen }) {
           {leads.map((lead) => (
             <tr key={lead.id} onClick={() => onOpen(lead.id)}>
               <td>{lead.name}</td>
-              <td>{lead.team}</td>
-              <td>{lead.owner_name ?? 'Unassigned'}</td>
+              <td>
+                <span className={`pill ${lead.team}`}>{lead.team}</span>
+              </td>
+              <td>{lead.owner_name ?? <span className="pill warn">Unassigned</span>}</td>
               <td>{lead.notes_count}</td>
               <td>{formatIST(lead.created_at)}</td>
             </tr>

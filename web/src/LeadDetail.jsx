@@ -26,7 +26,7 @@ export default function LeadDetail({ id, onBack }) {
   if (!lead) return <p>Loading...</p>;
 
   return (
-    <section>
+    <section className="page-card">
       <button onClick={onBack}>Back to leads</button>
       <h1>{lead.name}</h1>
       <p>

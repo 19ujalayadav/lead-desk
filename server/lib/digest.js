@@ -20,6 +20,16 @@ export function istDayRange(now = new Date()) {
   return { ymd, start, next };
 }
 
+export function istDaysBack(now = new Date(), days = 7) {
+  const { start } = istDayRange(now);
+  return Array.from({ length: days }, (_, i) => {
+    const offset = days - 1 - i;
+    const dayStart = new Date(start.getTime() - offset * 24 * 60 * 60 * 1000);
+    const dayNext = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    return { ymd: istCalendarDate(dayStart), start: dayStart, next: dayNext };
+  });
+}
+
 export async function runDigest(db, mailer, now = new Date()) {
   const { ymd, start, end } = digestWindow(now);
   const leads = db

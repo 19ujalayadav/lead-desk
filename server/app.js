@@ -1,7 +1,7 @@
 import express from 'express';
 import { createMailer } from './lib/mailer.js';
 import { leadScope, canAccessLead } from './lib/access.js';
-import { runDigest, istDayRange } from './lib/digest.js';
+import { runDigest, istDayRange, istDaysBack } from './lib/digest.js';
 
 const TEAMS = ['sales', 'accounts'];
 
@@ -72,12 +72,52 @@ export function createApp({ db, mailer = createMailer(db), clock = () => new Dat
     res.status(201).json({ id: leadId });
   });
 
-  app.get('/api/stats', (req, res) => {
-    const { start, next } = istDayRange(clock());
-    const { n } = db
-      .prepare('SELECT COUNT(*) AS n FROM leads WHERE created_at >= ? AND created_at < ?')
-      .get(start.toISOString(), next.toISOString());
-    res.json({ leadsToday: n });
+  app.get('/api/stats', requireUser, (req, res) => {
+    const now = clock();
+    const { start, next } = istDayRange(now);
+    const scope = leadScope(req.user);
+    const today = [start.toISOString(), next.toISOString()];
+    const count = (sql, params) => db.prepare(sql).get(...params).n;
+
+    const leadsToday = count(
+      `SELECT COUNT(*) AS n FROM leads WHERE ${scope.where} AND created_at >= ? AND created_at < ?`,
+      [...scope.params, ...today],
+    );
+    const unassigned = count(
+      `SELECT COUNT(*) AS n FROM leads WHERE ${scope.where} AND owner_id IS NULL AND created_at >= ? AND created_at < ?`,
+      [...scope.params, ...today],
+    );
+    const assignedToday = count(
+      `SELECT COUNT(*) AS n FROM leads WHERE ${scope.where} AND owner_id IS NOT NULL AND created_at >= ? AND created_at < ?`,
+      [...scope.params, ...today],
+    );
+    const total = count(`SELECT COUNT(*) AS n FROM leads WHERE ${scope.where}`, scope.params);
+    const unassignedTotal = count(
+      `SELECT COUNT(*) AS n FROM leads WHERE ${scope.where} AND owner_id IS NULL`,
+      scope.params,
+    );
+    const sales = count(`SELECT COUNT(*) AS n FROM leads WHERE ${scope.where} AND leads.team = 'sales'`, scope.params);
+    const accounts = count(
+      `SELECT COUNT(*) AS n FROM leads WHERE ${scope.where} AND leads.team = 'accounts'`,
+      scope.params,
+    );
+    const week = istDaysBack(now, 7).map((day) => ({
+      date: day.ymd,
+      count: count(
+        `SELECT COUNT(*) AS n FROM leads WHERE ${scope.where} AND created_at >= ? AND created_at < ?`,
+        [...scope.params, day.start.toISOString(), day.next.toISOString()],
+      ),
+    }));
+
+    res.json({
+      leadsToday,
+      unassigned,
+      assignedToday,
+      total,
+      unassignedTotal,
+      byTeam: { sales, accounts },
+      week,
+    });
   });
 
   app.get('/api/leads', requireUser, (req, res) => {
