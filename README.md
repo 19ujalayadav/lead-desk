@@ -77,3 +77,4 @@ Add a new numbered file to `server/migrations/`. The runner records each applied
 - A scheduler calls `POST /api/internal/digest` every day at 9:00 AM IST.
 - The enquiry form is embedded on several client websites. Mobile users on slow connections often tap Send more than once.
 - Migrations `001` to `003` have all been applied in production.
+"# lead-desk" 
