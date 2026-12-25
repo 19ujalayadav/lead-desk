@@ -23,6 +23,13 @@ npm run server    # API on http://localhost:4000
 npm run web       # web app on http://localhost:5173
 ```
 
+For a single production process:
+
+```bash
+npm run build
+npm start         # serves the API and the built web app on PORT, default 4000
+```
+
 Run the tests:
 
 ```bash
