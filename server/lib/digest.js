@@ -1,13 +1,23 @@
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const SALES_HEAD = 'sales-head@leaddesk.example';
 
-// The daily summary covers "yesterday" in India (IST).
+function istCalendarDate(instant) {
+  return new Date(instant.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+// The daily summary covers "yesterday" in India (IST), independent of the host clock.
 export function digestWindow(now = new Date()) {
-  const ymd = new Date(now.getTime() - 24 * 60 * 60 * 1000 + IST_OFFSET_MS).toISOString().slice(0, 10);
-  // The server runs in the Mumbai region, so local midnight is IST midnight.
-  const start = new Date(`${ymd}T00:00:00`);
+  const ymd = istCalendarDate(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+  const start = new Date(`${ymd}T00:00:00.000+05:30`);
   const end = new Date(`${ymd}T23:59:59.999+05:30`);
   return { ymd, start, end };
+}
+
+export function istDayRange(now = new Date()) {
+  const ymd = istCalendarDate(now);
+  const start = new Date(`${ymd}T00:00:00.000+05:30`);
+  const next = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { ymd, start, next };
 }
 
 export async function runDigest(db, mailer, now = new Date()) {
